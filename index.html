@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Mayın Tarlası 16x16 – 60 Mayın</title>
+
+<style>
+body{
+    background:#2f6f3e;
+    font-family:Arial, sans-serif;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    margin:0;
+    padding:20px;
+}
+
+#toolbar{
+    font-size:32px;
+    margin-bottom:10px;
+}
+
+#toolbar span{
+    cursor:pointer;
+    margin:0 10px;
+}
+
+#game{
+    display:grid;
+    grid-template-columns:repeat(16,32px);
+    gap:2px;
+    background:#333;
+    padding:6px;
+}
+
+.cell{
+    width:32px;
+    height:32px;
+    background:#9fbfa4;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    font-weight:bold;
+    cursor:pointer;
+    user-select:none;
+}
+
+.cell.open{
+    background:#dfeee3;
+    cursor:default;
+}
+
+.cell.flag{
+    background:#9fbfa4;
+}
+</style>
+</head>
+
+<body>
+
+<div id="toolbar">
+    <span id="flagBtn">🚩</span>
+    <span id="shovelBtn">🛠</span>
+</div>
+
+<div id="game"></div>
+
+<script>
+const size = 16;
+const TOTAL_MINES = 60; // 🔽 MAYIN SAYISI 60
+const game = document.getElementById("game");
+let mode = "shovel";
+let timer = null;
+
+const heartMines = [
+[6,6],[6,7],[6,8],[6,9],[6,10],[6,11],
+[11,6],[11,7],[11,8],[11,9],[11,10],[11,11],
+[7,6],[8,7],[8,8],[9,7],[9,8],[10,6]
+];
+
+const bombMinesFixed = [
+[1,1],[1,4],[1,7],[1,10],[1,13],[1,16],
+[3,2],[3,5],[3,8],[3,11],[3,14],
+[16,1],[16,4],[16,7],[16,10],[16,13],[16,16],
+[14,3],[14,6],[14,9],[14,12],[14,15],
+[8,1],[9,16],[5,2],[12,15]
+];
+
+let allMines = [...heartMines, ...bombMinesFixed];
+
+// Rastgele mayın ekle (60'a tamamla)
+while(allMines.length < TOTAL_MINES){
+    let x = Math.floor(Math.random()*16)+1;
+    let y = Math.floor(Math.random()*16)+1;
+    if(!allMines.some(m=>m[0]==x && m[1]==y)){
+        allMines.push([x,y]);
+    }
+}
+
+const grid=[];
+
+document.getElementById("flagBtn").onclick=()=>mode="flag";
+document.getElementById("shovelBtn").onclick=()=>mode="shovel";
+
+function isMine(x,y){
+    return allMines.some(m=>m[0]==x && m[1]==y);
+}
+
+function mineEmoji(x,y){
+    if(heartMines.some(m=>m[0]==x && m[1]==y)) return "❤️";
+    return "💣";
+}
+
+function countMines(x,y){
+    let c=0;
+    for(let dx=-1;dx<=1;dx++)
+    for(let dy=-1;dy<=1;dy++){
+        if(dx===0 && dy===0) continue;
+        let nx=x+dx, ny=y+dy;
+        if(nx>=1 && nx<=16 && ny>=1 && ny<=16 && isMine(nx,ny)) c++;
+    }
+    return c;
+}
+
+function neighbors(x,y){
+    let arr=[];
+    for(let dx=-1;dx<=1;dx++)
+    for(let dy=-1;dy<=1;dy++){
+        let nx=x+dx, ny=y+dy;
+        if(nx>=1 && nx<=16 && ny>=1 && ny<=16){
+            arr.push(grid[ny-1][nx-1]);
+        }
+    }
+    return arr;
+}
+
+function openCell(cell){
+    if(cell.opened || cell.flagged) return;
+    cell.opened=true;
+    cell.classList.add("open");
+
+    if(cell.mine){
+        revealAll();
+        return;
+    }
+
+    if(cell.count>0){
+        cell.textContent=cell.count;
+    }else{
+        neighbors(cell.x,cell.y).forEach(n=>openCell(n));
+    }
+}
+
+function revealAll(){
+    grid.flat().forEach(c=>{
+        if(c.mine){
+            c.classList.add("open");
+            c.textContent=mineEmoji(c.x,c.y);
+        }
+    });
+}
+
+for(let y=1;y<=16;y++){
+    let row=[];
+    for(let x=1;x<=16;x++){
+        let d=document.createElement("div");
+        d.className="cell";
+        d.x=x; d.y=y;
+        d.mine=isMine(x,y);
+        d.count=countMines(x,y);
+        d.opened=false;
+        d.flagged=false;
+
+        d.onmousedown=()=>{
+            timer=setTimeout(()=>{
+                d.flagged=!d.flagged;
+                d.textContent=d.flagged?"🚩":"";
+            },500);
+        };
+
+        d.onmouseup=()=>{
+            clearTimeout(timer);
+            if(mode==="shovel") openCell(d);
+            if(mode==="flag"){
+                d.flagged=!d.flagged;
+                d.textContent=d.flagged?"🚩":"";
+            }
+        };
+
+        game.appendChild(d);
+        row.push(d);
+    }
+    grid.push(row);
+}
+</script>
+
+</body>
+</html>
